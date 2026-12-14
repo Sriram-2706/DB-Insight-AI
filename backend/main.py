@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import re
 from typing import Literal
 
 import sqlglot
@@ -62,6 +63,10 @@ class AskRequest(StrictModel):
     question: str = Field(min_length=2, max_length=2000)
     database_schema: SchemaMetadata = Field(alias="schema")
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, populate_by_name=True)
+
+
+class LocalAskRequest(AskRequest):
+    model: str = Field(default="qwen3:4b", min_length=1, max_length=120)
 
 
 class AskResponse(StrictModel):
@@ -216,6 +221,40 @@ def validate_readonly_sql(sql: str, schema: SchemaMetadata) -> str:
     return tree.sql(dialect="sqlite")
 
 
+def _invalid_model_query() -> AskResponse:
+    return AskResponse(
+        sql="",
+        explanation="The model did not return a usable SQLite query for this request. Try asking about one table or a small set of fields at a time.",
+        visualization="table",
+        title="Please clarify your question",
+        needs_clarification=True,
+        clarification_question="Which table and fields should I use?",
+    )
+
+
+def _validate_model_answer(answer: AskResponse, schema: SchemaMetadata) -> AskResponse:
+    if answer.needs_clarification:
+        answer.sql = ""
+        answer.clarification_question = answer.clarification_question or "What should I clarify?"
+        return answer
+
+    sql = answer.sql.strip()
+    # Structured output can still contain prose or a fenced snippet in `sql`.
+    fenced = re.fullmatch(r"```(?:sqlite|sql)?\s*(.*?)\s*```", sql, flags=re.IGNORECASE | re.DOTALL)
+    if fenced:
+        sql = fenced.group(1).strip()
+    if not re.match(r"^(SELECT|WITH)\b", sql, flags=re.IGNORECASE):
+        return _invalid_model_query()
+    try:
+        answer.sql = validate_readonly_sql(sql, schema)
+    except (ValueError, sqlglot.errors.ParseError):
+        # Parser diagnostics are implementation details and can include control characters.
+        return _invalid_model_query()
+    answer.title = answer.title[:100] or "Query results"
+    answer.explanation = answer.explanation[:1000]
+    return answer
+
+
 def generate_with_gemini(question: str, schema: SchemaMetadata) -> AskResponse:
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if not api_key:
@@ -242,24 +281,7 @@ def generate_with_gemini(question: str, schema: SchemaMetadata) -> AskResponse:
         # Avoid returning provider URLs, request bodies, or other sensitive details.
         raise HTTPException(status_code=502, detail="Gemini could not generate a response. Check the model setting and API quota, then retry.") from exc
 
-    if answer.needs_clarification:
-        answer.sql = ""
-        answer.clarification_question = answer.clarification_question or "What should I clarify?"
-        return answer
-    try:
-        answer.sql = validate_readonly_sql(answer.sql, schema)
-    except (ValueError, sqlglot.errors.ParseError) as exc:
-        return AskResponse(
-            sql="",
-            explanation=f"I couldn't produce a safe query for this schema. {str(exc)} Please clarify the request and try again.",
-            visualization="table",
-            title="Query needs clarification",
-            needs_clarification=True,
-            clarification_question="Can you narrow the request to tables or fields shown in the schema?",
-        )
-    answer.title = answer.title[:100] or "Query results"
-    answer.explanation = answer.explanation[:1000]
-    return answer
+    return _validate_model_answer(answer, schema)
 
 
 @app.get("/api/health")
@@ -277,3 +299,33 @@ def ask(request: AskRequest) -> AskResponse:
     if schema_size > MAX_SCHEMA_BYTES:
         raise HTTPException(status_code=413, detail=f"This schema is too large to send safely ({schema_size:,} bytes). No tables were omitted; select a smaller database or simplify the schema and retry.")
     return generate_with_gemini(request.question, request.database_schema)
+
+
+@app.post("/api/ask/local", response_model=AskResponse)
+def ask_local(request: LocalAskRequest) -> AskResponse:
+    try:
+        _schema_maps(request.database_schema)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    schema_size = len(request.database_schema.model_dump_json().encode("utf-8"))
+    if schema_size > MAX_SCHEMA_BYTES:
+        raise HTTPException(status_code=413, detail=f"This schema is too large to send safely ({schema_size:,} bytes). No tables were omitted; select a smaller database or simplify the schema and retry.")
+    if not re.fullmatch(r"[A-Za-z0-9._:/-]+", request.model):
+        raise HTTPException(status_code=422, detail="Model name contains unsupported characters.")
+    try:
+        import ollama
+    except ImportError as exc:
+        raise HTTPException(status_code=503, detail="The Ollama Python adapter is not installed. Install backend requirements and restart FastAPI.") from exc
+    prompt = json.dumps({"question": request.question, "schema": request.database_schema.model_dump()}, ensure_ascii=False, separators=(",", ":"))
+    try:
+        client = ollama.Client(host=os.getenv("OLLAMA_HOST", "http://127.0.0.1:11434"))
+        response = client.chat(
+            model=request.model,
+            messages=[{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": prompt}],
+            format=RESPONSE_SCHEMA,
+            options={"temperature": 0},
+        )
+        answer = AskResponse.model_validate(json.loads(response.message.content or "{}"))
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Could not reach Ollama or generate a response. Start Ollama, confirm the model is pulled, then retry.") from exc
+    return _validate_model_answer(answer, request.database_schema)

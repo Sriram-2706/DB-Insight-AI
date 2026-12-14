@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/apptypes.ts","./src/db.ts","./src/main.tsx","./src/query.ts","./src/vite-env.d.ts","./src/components/datagrid.tsx","./src/components/databasemodechooser.tsx","./src/pages/dataexplorerpage.tsx","./src/pages/overviewpage.tsx","./src/pages/queryhistorypage.tsx","./src/pages/queryresultspage.tsx","./src/pages/queryworkspacepage.tsx"],"version":"5.9.3"}

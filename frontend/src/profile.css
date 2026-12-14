@@ -1,0 +1,6 @@
+.profile-block{padding:10px 13px 12px;border-top:1px solid var(--line-soft)}
+.profile-rows>div{display:grid;grid-template-columns:minmax(60px,1fr) 33px minmax(40px,.6fr);align-items:center;gap:8px;min-height:25px;border-bottom:1px solid #222a24;color:#bbc5ba;font-size:9px}
+.profile-rows>div:last-child{border-bottom:0}
+.profile-rows span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.profile-rows small{color:#78867a;font:8px var(--mono)}
+.profile-rows b{color:#d0d9ce;text-align:right;font:9px var(--mono);font-weight:400}

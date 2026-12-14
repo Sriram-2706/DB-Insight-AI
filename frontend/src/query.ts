@@ -8,10 +8,11 @@ export type Answer = {
   needsClarification: boolean
   clarificationQuestion: string
 }
+export type AnalysisMode = 'gemini' | 'ollama'
 
 type ApiError = { detail?: string }
 
-export async function askGemini(question: string, schema: Schema): Promise<Answer> {
+export async function ask(question: string, schema: Schema, mode: AnalysisMode, model: string): Promise<Answer> {
   const tables = schema.map(table => ({
     name: table.name,
     type: table.type,
@@ -31,13 +32,15 @@ export async function askGemini(question: string, schema: Schema): Promise<Answe
 
   let response: Response
   try {
-    response = await fetch('/api/ask', {
+    response = await fetch(mode === 'ollama' ? '/api/ask/local' : '/api/ask', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question, schema: { tables, relationships } }),
+      body: JSON.stringify({ question, schema: { tables, relationships }, ...(mode === 'ollama' ? { model } : {}) }),
     })
   } catch {
-    throw new Error('Could not reach the DB Insight API. Check the backend is running, then retry.')
+    throw new Error(mode === 'ollama'
+      ? 'Could not reach the local DB Insight API. Start FastAPI and Ollama, then retry.'
+      : 'Could not reach the DB Insight API. Check the backend is running, then retry.')
   }
 
   const body = await response.json().catch(() => ({})) as ApiError & Partial<{

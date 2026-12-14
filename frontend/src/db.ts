@@ -12,6 +12,7 @@ export type Relation = { from: string; toTable: string; to: string }
 export type TableInfo = { name: string; type: 'table' | 'view'; count: number | null; columns: Column[]; relations: Relation[] }
 export type Schema = TableInfo[]
 export type QueryData = { columns: string[]; rows: Record<string, unknown>[] }
+export type PageSize = 10 | 25 | 50 | 100
 
 function readOnlyQueryText(sql: string): string {
   let code = ''
@@ -67,6 +68,20 @@ export function runQuery(db: Database, sql: string): QueryData {
   const result = db.exec(`SELECT * FROM (${normalized}) AS "__dbi_result" LIMIT 200`)[0]
   if (!result) return { columns: [], rows: [] }
   return { columns: result.columns, rows: result.values.map(values => Object.fromEntries(result.columns.map((c, i) => [c, values[i]]))) }
+}
+
+export function readTablePage(db: Database, table: TableInfo, pageSize: PageSize, page: number, sortColumn?: string, direction: 'asc' | 'desc' = 'asc'): { data: QueryData; totalRows: number } {
+  const tableName = `"${table.name.replaceAll('"', '""')}"`
+  const totalRows = Number(db.exec(`SELECT COUNT(*) FROM ${tableName}`)[0]?.values[0]?.[0] ?? 0)
+  const validSort = table.columns.some(column => column.name === sortColumn)
+  const order = validSort ? ` ORDER BY "${sortColumn!.replaceAll('"', '""')}" ${direction === 'desc' ? 'DESC' : 'ASC'}` : ''
+  const offset = Math.max(0, page - 1) * pageSize
+  const result = db.exec(`SELECT * FROM ${tableName}${order} LIMIT ${pageSize} OFFSET ${offset}`)[0]
+  if (!result) return { data: { columns: table.columns.map(column => column.name), rows: [] }, totalRows }
+  return {
+    data: { columns: result.columns, rows: result.values.map(values => Object.fromEntries(result.columns.map((column, index) => [column, values[index]]))) },
+    totalRows,
+  }
 }
 
 export function createSample(SQL: SqlJsStatic): Database {

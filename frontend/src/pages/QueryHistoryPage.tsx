@@ -1,0 +1,8 @@
+import { ArrowUpRight, Clock3, Database, RotateCcw } from 'lucide-react'
+import type { WorkspaceContext } from '../appTypes'
+
+export default function QueryHistoryPage({workspace}:{workspace:WorkspaceContext}) {
+  return <section className="page"><div className="page-heading"><div><div className="overline">SESSION LOG</div><h1>Query History</h1><p>Revisit generated SQL and results from this database session.</p></div><span className="history-total">{workspace.history.length} queries</span></div>
+    <div className="surface history-list">{workspace.history.length?workspace.history.map((item,index)=><article className="history-item" key={item.id}><div className="history-index">{String(workspace.history.length-index).padStart(2,'0')}</div><div className="history-main"><div className="history-question">{item.question}</div><div className="history-sub"><span><Clock3 size={12}/>{new Date(item.createdAt).toLocaleString()}</span><span><Database size={12}/>{item.databaseName}</span><span>{item.mode==='gemini'?'Gemini':'Local Ollama'}</span></div><details className="history-sql"><summary>View SQL</summary><pre>{item.answer.sql||'No SQL generated for this question.'}</pre></details></div><div className="history-actions"><span>{item.result.rows.length} rows</span><button className="button secondary small" onClick={()=>workspace.onRevisit(item)}><RotateCcw size={14}/> Revisit</button></div></article>):<div className="empty-state large-empty"><p>No queries in this session yet.</p><button className="text-button" onClick={()=>workspace.onNavigate('/query')}>Go to Query Workspace <ArrowUpRight size={14}/></button></div>}</div>
+  </section>
+}

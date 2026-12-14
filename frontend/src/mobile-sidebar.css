@@ -1,0 +1,15 @@
+@media(max-width:620px){
+  .app-shell:not(.sidebar-collapsed) .sidebar{width:230px;box-shadow:8px 0 24px #0006}
+  .app-shell:not(.sidebar-collapsed) .main-shell{margin-left:56px}
+  .app-shell:not(.sidebar-collapsed) .sidebar-brand{justify-content:flex-start;padding:0 5px;margin-bottom:20px}
+  .app-shell:not(.sidebar-collapsed) .brand-name,.app-shell:not(.sidebar-collapsed) .sidebar-label,.app-shell:not(.sidebar-collapsed) .nav-link span,.app-shell:not(.sidebar-collapsed) .database-switcher span,.app-shell:not(.sidebar-collapsed) .database-switcher .database-chevron,.app-shell:not(.sidebar-collapsed) .side-tables,.app-shell:not(.sidebar-collapsed) .sidebar-open span,.app-shell:not(.sidebar-collapsed) .sidebar-bottom span,.app-shell:not(.sidebar-collapsed) .sidebar-bottom button,.app-shell:not(.sidebar-collapsed) .data-nav-heading{display:flex}
+  .app-shell:not(.sidebar-collapsed) .brand-name{display:inline}
+  .app-shell:not(.sidebar-collapsed) .sidebar-label{display:block}
+  .app-shell:not(.sidebar-collapsed) .data-nav-heading{display:flex}
+  .app-shell:not(.sidebar-collapsed) .primary-nav{margin-top:0}
+  .app-shell:not(.sidebar-collapsed) .nav-link{justify-content:flex-start;padding:0 9px}
+  .app-shell:not(.sidebar-collapsed) .sidebar-open{justify-content:flex-start;padding:0 8px}
+  .app-shell:not(.sidebar-collapsed) .sidebar-bottom{justify-content:flex-start;padding-left:7px;padding-right:7px}
+  .app-shell:not(.sidebar-collapsed) .sidebar-bottom button{display:block;margin-left:auto}
+  .app-shell:not(.sidebar-collapsed) .sidebar-collapse{right:5px;width:22px}
+}

@@ -64,6 +64,8 @@ The root `vercel.json` sends `/api/*` to FastAPI and all other paths to Vite. Do
 
 The browser sends schema names, types, primary-key/nullability metadata, and discovered foreign keys with the user's question. Large schemas are rejected with an explicit size message instead of silently truncating tables. The API uses structured Gemini output, accepts only one SQLite `SELECT` or `WITH ... SELECT`, checks table and column references, rejects mutating and file/extension operations, and adds a 200-row cap. In the browser, SQLite compiles the query against the uploaded database, `PRAGMA query_only` is enabled, and a second outer limit caps results. Unsupported or ambiguous requests return a clarification instead of SQL.
 
+The entry screen offers **Gemini** and **Local Ollama** modes. For local mode, run Ollama on the same machine as FastAPI, pull the model name entered in the selector (default `qwen3:4b`), and optionally set `OLLAMA_HOST` in `.env`. The FastAPI service calls Ollama; the browser still sends only schema metadata and the question. This mode is for local development: a Vercel-hosted FastAPI service cannot connect to Ollama running on your computer.
+
 The model may infer relationships from key names when no foreign key is declared, but it cannot confirm business meaning. The app does not send sample or uploaded rows for AI reasoning, so row-value-dependent interpretation (such as inferring undocumented codes) is intentionally limited. Gemini API keys belong only in the backend environment; never place them in frontend variables.
 
 ## Checks
