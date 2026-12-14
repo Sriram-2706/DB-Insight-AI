@@ -335,7 +335,7 @@ def ask_local(request: LocalAskRequest) -> AskResponse:
 # routes ahead of the SPA fallback, and Vercel promotes the frontend files to CDN.
 app.frontend(
     "/",
-    directory=Path(__file__).resolve().parent / "frontend" / "dist",
+    directory="frontend/dist",
     fallback="index.html",
     check_dir=False,
 )

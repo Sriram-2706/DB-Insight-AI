@@ -1,5 +1,12 @@
 """Compatibility entrypoint for local `uvicorn backend.main:app` usage."""
+from os import chdir, getcwd
 from pathlib import Path
 from runpy import run_path
 
-app = run_path(str(Path(__file__).resolve().parents[1] / "main.py"))["app"]
+root = Path(__file__).resolve().parents[1]
+previous_directory = getcwd()
+try:
+    chdir(root)
+    app = run_path(str(root / "main.py"))["app"]
+finally:
+    chdir(previous_directory)
