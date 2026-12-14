@@ -18,7 +18,9 @@ DB-Insight-AI/
 │   ├── package.json
 │   └── vite.config.ts            # Local /api proxy
 ├── .env.example
-├── vercel.json                  # One-project Vercel Services routing
+├── requirements.txt             # Root Vercel Python dependencies
+├── pyproject.toml               # FastAPI entrypoint and frontend build command
+├── vercel.json                  # FastAPI runtime and function duration
 └── README.md
 ```
 
@@ -47,18 +49,20 @@ Vite proxies `/api` to FastAPI on `127.0.0.1:8000`. For a health check, open `ht
 
 ## Vercel deployment
 
-This repository uses Vercel Services to build the frontend and Python API in one Vercel project with same-origin routing. Services are currently a Vercel beta feature; select **Services** as the project's Framework Preset.
+The repository root is a single FastAPI Vercel project. Vercel runs the frontend build command from `pyproject.toml`; FastAPI serves the generated SPA and Vercel promotes its static files to the CDN. The API remains on the same origin under `/api/*`. This avoids the separate Vercel Services feature.
 
 | Setting | Value |
 | --- | --- |
 | Root Directory | Repository root (`.`) |
-| Framework Preset | Services |
-| Frontend service | `frontend/`, Vite; `npm run build`, output `dist` |
-| Backend service | `backend/`, FastAPI; entrypoint `main:app` |
-| Install Command | Automatic per service (`npm ci` for frontend and `pip` from `backend/requirements.txt` for Python) |
+| Framework Preset | FastAPI |
+| Build Command | `cd frontend && npm ci && npm run build` (configured in `pyproject.toml`) |
+| Python entrypoint | `backend.main:app` (configured in `pyproject.toml`) |
+| Python dependencies | Root `requirements.txt`, which includes `backend/requirements.txt` |
+| Frontend output | `frontend/dist`, attached to FastAPI and served through Vercel's CDN |
+| Function duration | 60 seconds (configured in `vercel.json`; subject to plan limits) |
 | Environment variables | `GEMINI_API_KEY` (required), `GEMINI_MODEL` (optional; defaults to `gemini-3.5-flash-lite`) |
 
-The root `vercel.json` sends `/api/*` to FastAPI and all other paths to Vite. Do not set a single top-level build command or output directory: each service owns its build. The selected model is a stable Gemini API model listed with a free tier; quotas and availability depend on Google's account and project limits.
+In Vercel, import the Git repository with Root Directory `.` and Framework Preset `FastAPI`; leave the Output Directory unset. The frontend calls `/api/*` on the current origin, and Vite keeps its local development proxy to FastAPI. FastAPI routes take precedence over its SPA fallback, so API calls are not rewritten to `index.html`.
 
 ## SQL and data boundaries
 

@@ -329,3 +329,13 @@ def ask_local(request: LocalAskRequest) -> AskResponse:
     except Exception as exc:
         raise HTTPException(status_code=503, detail="Could not reach Ollama or generate a response. Start Ollama, confirm the model is pulled, then retry.") from exc
     return _validate_model_answer(answer, request.database_schema)
+
+
+# Vercel builds the Vite app before loading this ASGI app. FastAPI keeps API
+# routes ahead of the SPA fallback, and Vercel promotes the frontend files to CDN.
+app.frontend(
+    "/",
+    directory=Path(__file__).resolve().parents[1] / "frontend" / "dist",
+    fallback="index.html",
+    check_dir=False,
+)

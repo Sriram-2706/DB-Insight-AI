@@ -1,0 +1,10 @@
+[project]
+name = "db-insight-ai"
+version = "1.0.0"
+requires-python = ">=3.12,<3.13"
+
+[tool.vercel]
+entrypoint = "backend.main:app"
+
+[tool.vercel.scripts]
+build = "cd frontend && npm ci && npm run build"
